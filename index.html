@@ -1,0 +1,194 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta name="robots" content="noindex, nofollow, noarchive"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Solana trader clusters</title>
+<meta name="claude:search" content="A live dashboard for a Solana wallet tracker. It ranks named trader clusters by win rate, shows the new coins the winning clusters bought, which coins the most clusters are in, rugged coins, a paper-trading dry run of every charted coin, the latest top gainers and the full wallet watch list. Dark teal trading-terminal look, like a smart-money or whale tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e8f6fb);--dim:light-dark(#3d6573,#8fb3c0);--line:light-dark(#b9dbe6,#12404f);--card:light-dark(#eef8fb,#0a2d3b);--hot:#ff2e7e;--up:light-dark(#0a8f52,#2fe08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+header,main,.k,nav{max-width:1240px;margin:auto;padding-inline:16px}
+header{padding-top:22px}h1{font:700 clamp(28px,6vw,46px)/1.05 'Space Grotesk',system-ui;margin:0 0 8px}
+#s{color:var(--dim);font-size:14px}
+.k{display:flex;flex-wrap:wrap;gap:12px 28px;padding-block:14px}.k b{display:block;font:700 28px/1.1 'Space Grotesk',system-ui}.k span{color:var(--dim);font-size:13px}
+nav{display:flex;gap:6px;overflow-x:auto;padding-block:6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+nav a{flex:none;text-decoration:none;padding:10px 14px;border-radius:20px;font-weight:600;font-size:15px;min-height:44px}
+nav a.on{background:var(--ink);color:var(--bg)}
+section{display:none}section.on{display:block}
+h2{font:700 22px/1.2 'Space Grotesk',system-ui;margin:28px 0 4px}h2+p{margin:0 0 12px;color:var(--dim);font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.bar{height:14px;background:var(--hot);border-radius:2px}.bar.w{background:var(--dim);opacity:.5}
+small{color:var(--dim);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);padding:14px;border-radius:6px}.card h3{margin:0 0 2px;font:700 18px 'Space Grotesk',system-ui}
+.big{font:700 26px/1.1 'Space Grotesk',system-ui}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,td.l{text-align:left}th{color:var(--dim);font-weight:600;font-size:13px}
+.up{color:var(--up)}.dn{color:var(--hot)}.tag{display:inline-block;font-size:12px;padding:0 6px;border-radius:9px;border:1px solid currentColor;margin-left:4px;color:var(--dim)}.tag.h{color:var(--hot)}
+a{color:inherit}details{border-bottom:1px solid var(--line);padding:8px 0}summary{cursor:pointer;min-height:32px}
+.empty{color:var(--dim);padding:12px 0}
+@media(max-width:600px){table{font-size:13px}}
+</style></head><body>
+<header><h1 id="t">Solana trader clusters</h1><div id="s">Loading the tracker's latest scan…</div></header>
+<div class="k" id="k"></div>
+<nav id="nav"><a href="#clusters">Clusters</a><a href="#dry-run">Dry run</a><a href="#exploration">Exploration</a><a href="#proven">Proven wallets</a><a href="#status">Status</a></nav>
+<main>
+<section id="clusters">
+ <h2>Winning clusters</h2><p>Ranked by win rate. A coin counts as a win when the cluster's members came out ahead: realized PnL only if it rugged, so selling before a rug is a win. Coins they bought after we started watching count double: a win once price runs 50% above their entry, a loss at 30% below.</p>
+ <div id="cl" class="grid"></div>
+ <h2>New coins the winning clusters stepped into</h2><p>Buys in the last 24 hours by the top 15 clusters.</p>
+ <div class="scroll"><table><thead><tr><th>Coin</th><th>Clusters</th><th>Since entry</th><th>Mcap</th><th>Liq</th><th>Age</th></tr></thead><tbody id="wn"></tbody></table></div>
+ <h2>Watch list</h2><p>Top 300 wallets by PnL across every coin they topped.</p>
+ <div class="scroll"><table><thead><tr><th>Wallet</th><th>PnL</th><th>Coins</th><th>Cluster</th><th>First seen</th></tr></thead><tbody id="w"></tbody></table></div>
+ <h2>Scan log</h2><div id="log"></div>
+</section>
+<section id="dry-run">
+ <h2>Dry run</h2><p>Paper trades only, run live from your own machine. Open trades are repriced every 15 seconds. It buys $100 (paper) when 2+ Follow or Watch clusters and 4+ of their wallets step into the same coin within 6 hours, or 2+ wallets of one Follow cluster do. Only pump.fun / PumpSwap coins. Coins 1 hour to 7 days old with at least $10K liquidity go here; younger ones go to Newcomers below. Half is sold at 2x; the rest sells when half of the cluster wallets sell. A rug writes off what is still held. All numbers are in settings.json.</p>
+ <p style="color:var(--dim);font-size:14px">How PnL works: every trade puts in $100. PnL % = price now ÷ price at entry − 1 (for a closed trade, the price when it sold). PnL $ = $100 × PnL %. A rug is −100% (−$100). Total PnL $ adds up every trade, open and closed; total PnL % = total PnL $ ÷ total invested.</p>
+ <p id="lst" style="color:var(--dim);font-size:14px;margin:0"></p><div class="k" id="pk" style="padding-inline:0"></div>
+ <div class="scroll"><table><thead><tr><th>Coin</th><th>PnL</th><th>Entry price</th><th>Price now / exit</th><th>Cluster sells</th><th>Entry mcap</th><th>Mcap now</th><th>Peak</th><th>Liq</th><th>Age</th></tr></thead><tbody id="pt"></tbody></table></div>
+ <h3>Newcomers (under 1 hour old)</h3><p style="color:var(--dim);font-size:14px">Same entry rules, but for pump.fun / PumpSwap coins younger than 1 hour. Kept apart because young coins rug far more often.</p>
+ <div class="k" id="nk" style="padding-inline:0"></div>
+ <div class="scroll"><table><thead><tr><th>Coin</th><th>PnL</th><th>Entry price</th><th>Price now / exit</th><th>Cluster sells</th><th>Entry mcap</th><th>Mcap now</th><th>Peak</th><th>Liq</th><th>Age</th></tr></thead><tbody id="nt"></tbody></table></div>
+</section>
+<section id="exploration">
+ <h2>Exploration</h2><p>Paper trades only, on loose rules, to collect data on which signals work. Separate from the Dry run. Each signal type trades a coin once, $100 (paper) each, so compare the rows below rather than adding them up. Repriced every minute.</p>
+ <div class="k" id="xk"></div>
+ <div class="scroll"><table><thead><tr><th>Signal</th><th>Closed</th><th>Win rate</th><th>Closed PnL</th><th>Average</th><th>Rugged</th><th>Open</th><th>Open PnL</th><th>Skipped by cap</th></tr></thead><tbody id="xs"></tbody></table></div>
+ <h3>Latest trades</h3>
+ <div class="scroll"><table><thead><tr><th>Coin</th><th>Signal</th><th>PnL</th><th>Entry mcap</th><th>Mcap now</th><th>Liq</th><th>Age at entry</th><th>Opened</th></tr></thead><tbody id="xt"></tbody></table></div>
+</section>
+<section id="assessed" hidden>
+ <h2>Assessed</h2><p>Paper trades only. A watched wallet only nominates a coin; the coin must then pass every check (age, liquidity, market cap against liquidity, name not reused, no crowd of watched wallets). One trade per coin, $100 (paper).</p>
+ <div class="k" id="ak"></div><p id="ay"></p>
+ <div class="w"><table><thead><tr><th>Coin</th><th>PnL</th><th>Mcap in</th><th>Mcap now</th><th>Liquidity</th><th>Age in</th><th>Opened</th></tr></thead><tbody id="at"></tbody></table></div>
+</section>
+<section id="proven">
+ <h2>Proven wallets</h2><p>Paper trades only. Copies wallets that keep winning in our own trades (4+ coins, 2+ results of +30%, at most 1 rug, positive average). Buys when one of them buys, any coin age; sells when that wallet sells. The list rebuilds itself every hour. $100 (paper) per trade.</p>
+ <div class="k" id="vk"></div><p id="py"></p>
+ <div class="w"><table><thead><tr><th>Coin</th><th>PnL</th><th>Wallet</th><th>Mcap in</th><th>Mcap now</th><th>Age in</th><th>Opened</th></tr></thead><tbody id="vt"></tbody></table></div>
+ <h2>The wallets</h2><p style="color:var(--dim);font-size:14px">Their record in our own paper trades since 17 Dec: how many coins we copied them on, how many made +30% or more, how many rugged. Not what they hold now.</p>
+ <div class="w"><table><thead><tr><th>Wallet</th><th>Coins copied</th><th>+30% wins</th><th>Rugs</th><th>Average</th><th>Best trade</th></tr></thead><tbody id="pw"></tbody></table></div>
+</section>
+<section id="status">
+ <h2>Status</h2><p>What each part of the bot is doing, how fast, and which free service it uses. Rates are per minute over the last 10 minutes. Refreshed every 30 seconds.</p>
+ <p id="sy" style="color:var(--dim);font-size:14px"></p>
+ <div class="w"><table><thead><tr><th>Task</th><th>Source</th><th>Rate now</th><th>Free quota</th></tr></thead><tbody id="st"></tbody></table></div>
+</section>
+<section id="coins" hidden>
+ <h2>Coins the most clusters tapped into</h2><p>Pink bar: clusters in the coin. Grey bar: watched wallets. Age is time since the trading pair was created.</p>
+ <div id="cn" class="empty">Waiting for data.</div>
+ <h2>Rugged</h2><p>No SOL or stablecoin pair left, liquidity under $1.5K, or down 95% from its peak.</p>
+ <div class="scroll"><table><thead><tr><th>Coin</th><th>Clusters</th><th>Wallets</th><th>Rugged</th></tr></thead><tbody id="rg"></tbody></table></div>
+</section>
+<section id="gainers" hidden>
+ <h2>Latest top gainers and their top traders</h2><p>“No buy” means the wallet sold without a buy we could see: an insider, dev, pre-migration sniper, or simply an earlier buyer.</p>
+ <div id="g"></div>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const U=n=>{if(n==null)return'–';n=+n||0;const a=Math.abs(n),s=n<0?'-':'';return s+'$'+(a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(1)+'K':a.toFixed(0))};
+const P=n=>n==null?'–':(n>=0?'+':'')+(Math.abs(n)>=1000?Math.round(n).toLocaleString():(+n).toFixed(1))+'%';
+const C=n=>n==null?'':n>=0?'up':'dn';
+const T=s=>s?new Date(s).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+const AGE=c=>{if(!c)return'?';const m=(Date.now()-new Date(c))/6e4;return m<60?Math.round(m)+'m':m<2880?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
+const sh=w=>E(w.slice(0,4)+'…'+w.slice(-4));
+const acct=w=>`<a href="https://solscan.io/account/${encodeURIComponent(w)}">${sh(w)}</a>`;
+const ds=p=>`https://dexscreener.com/solana/${encodeURIComponent(p)}`;
+const coin=(sym,p)=>`<b>${E(sym)}</b> <small><a href="${ds(p)}">DexScreener ↗</a></small>`;
+let D=null;
+function tab(){const h=(location.hash||'#clusters').slice(1);const ok=['clusters','dry-run','exploration','proven','status'].includes(h)?h:'clusters';
+ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===ok));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+ok));}
+addEventListener('hashchange',tab);tab();
+function render(d){
+ D=d;
+ const best=d.clusters.find(c=>c.win_rate!=null);
+ $('t').textContent=d.n_clusters?`${d.n_clusters} clusters across ${d.n_wallets} wallets`+(best?` · top: ${best.name}`:''):`${d.n_wallets} wallets watched, clusters forming`;
+ $('k').innerHTML=[[d.n_wallets,'wallets watched'],[d.n_clusters,'clusters'],[d.n_clustered,'wallets in clusters'],[d.n_insiders,'insider candidates'],[d.n_hubs||0,'hubs flagged'],[d.scans,'scans'],...(d.tiers&&d.tiers.Live!=null?[[d.tiers.Live,'Live (watched live)'],[d.tiers.Hot,'Hot'],[d.tiers.Warm,'Warm'],[d.tiers.Cold,'Cold']]:[])].map(([v,l])=>`<div><b>${E(v)}</b><span>${E(l)}</span></div>`).join('');
+ $('cl').innerHTML=d.clusters.length?d.clusters.slice(0,40).map(x=>`<div class="card"><h3>#${x.rank} ${E(x.name)}${x.label?'<span class="tag'+(x.label==='Follow'?' h':'')+'">'+E(x.label)+'</span>':''}</h3>
+  <small>${x.label_why?E(x.label_why)+'<br>':''}${x.size} wallets · ${E(x.confidence)} confidence${x.hub_funded?` · ${x.hub_funded} hub-funded`:''}</small>
+  <div class="big ${x.win_rate==null?'':x.win_rate>=.5?'up':'dn'}">${x.win_rate==null?'–':Math.round(x.win_rate*100)+'%'} <small>win rate · ${x.wins}W ${x.losses}L${x.open?' · '+x.open+' open':''}</small></div>
+  <small>Since watching: ${x.fwd_win_rate==null?'no calls settled':Math.round(x.fwd_win_rate*100)+'% ('+x.fwd_wins+'W '+x.fwd_losses+'L)'}${x.fwd_open?' · '+x.fwd_open+' open':''}${x.rugs_dodged?' · dodged '+x.rugs_dodged+' rugs':''}</small><br>
+  <small>PnL ${U(x.pnl)} · ${x.coins} coins · linked by ${E((x.links||[]).join(', '))}</small><br>
+  <small>${x.wallets.slice(0,6).map(acct).join(' ')}${x.size>6?' …':''}</small></div>`).join(''):'<div class="empty">No clusters yet.</div>';
+ $('wn').innerHTML=(d.winners_new||[]).length?d.winners_new.map(x=>`<tr><td>${coin(x.symbol,x.pool||x.token)}</td><td class="l">${x.n_clusters} <small>${E(x.clusters.slice(0,3).join(', '))}</small></td>
+  <td class="${C(x.since_entry)}">${P(x.since_entry)}</td><td>${U(x.mcap)}</td><td>${U(x.liq)}</td><td>${AGE(x.created)}</td></tr>`).join(''):'<tr><td class="l" colspan="6"><small>None yet. This fills as we watch cluster wallets buy.</small></td></tr>';
+ const c=d.coins.slice(0,30),mc=Math.max(1,...c.map(x=>x.n_clusters)),mw=Math.max(1,...c.map(x=>x.n_wallets));
+ $('cn').className=c.length?'':'empty';
+ $('cn').innerHTML=c.length?c.map(x=>`<div class="row"><div><b>${E(x.symbol)}</b><br><small>${x.ch24!=null?P(x.ch24)+' · ':''}${AGE(x.created)} old · ${U(x.mcap)}</small><br><small><a href="${ds(x.pool||x.token)}">DexScreener ↗</a></small></div>
+  <div><div class="bar" style="width:${x.n_clusters/mc*100}%"></div><div class="bar w" style="width:${x.n_wallets/mw*100}%;margin-top:3px;height:6px"></div><small>${E(x.clusters.slice(0,4).join(', '))}${x.clusters.length>4?' +'+(x.clusters.length-4):''}</small></div>
+  <div style="text-align:right"><b>${x.n_clusters}</b> <small>clusters</small><br><small>${x.n_wallets} wallets${x.fresh_buys?' · '+x.fresh_buys+' new buys':''}</small></div></div>`).join(''):'No coins yet.';
+ $('rg').innerHTML=(d.rugged||[]).length?d.rugged.map(x=>`<tr><td>${coin(x.symbol,x.pool||x.token)}</td><td>${x.n_clusters}</td><td>${x.n_wallets}</td><td>${E(T(x.rugged))}</td></tr>`).join(''):'<tr><td class="l" colspan="4"><small>None flagged yet.</small></td></tr>';
+ $('g').innerHTML=d.gainers.map(x=>`<details><summary><b>${E(x.symbol)}</b> <span class="up">${P(x.ch24)}</span> <small>${AGE(x.created)} old · liq ${U(x.liq)} · vol ${U(x.vol24)}</small> <small><a href="${ds(x.pool)}">DexScreener ↗</a></small></summary>
+  <div class="scroll"><table><tbody>${x.traders.map((t,i)=>`<tr><td>${i+1}. ${acct(t.wallet)}${t.no_buy?'<span class="tag h">no buy</span>':''}</td><td class="${C(t.pnl)}">${U(t.pnl)}</td></tr>`).join('')}</tbody></table></div></details>`).join('');
+ $('w').innerHTML=d.wallets.map(w=>`<tr><td>${acct(w.wallet)}${(w.flags||[]).includes('insider')||w.coins.some(c=>c.no_buy)?'<span class="tag h">insider?</span>':''}${w.hub_funded?'<span class="tag">hub-funded</span>':''}${(w.flags||[]).filter(f=>f!=='insider').map(f=>'<span class="tag">'+E(f)+'</span>').join('')}</td><td class="${C(w.pnl)}">${U(w.pnl)}</td>
+  <td class="l">${w.coins.map(c=>E(c.symbol)).join(', ')}</td><td class="l">${E(w.cluster||'')}</td><td>${E(T(w.first_seen))}</td></tr>`).join('');
+ $('log').innerHTML=d.log.slice().reverse().map(l=>`<div><small>${E(T(l.at))}</small> ${E(l.msg)}</div>`).join('');
+ status();
+}
+function paperBlock(tr,kid,tid,empty){tr=tr.sort((a,b)=>a.at<b.at?1:-1);
+ const inv=tr.reduce((a,p)=>a+(p.usd||0),0),pnl=tr.reduce((a,p)=>a+(p.pnl_usd||0),0),
+  cl=tr.filter(p=>p.status!=='open'),op=tr.filter(p=>p.status==='open'),sm=a=>a.reduce((x,p)=>x+(p.pnl_usd||0),0),win=tr.filter(p=>(p.pnl_pct||0)>0).length;
+ $(kid).innerHTML=[[U(inv),'total invested'],[U(inv+pnl),'worth now'],[(pnl>=0?'+':'')+U(pnl),'PnL $'],[inv?P(Math.round(pnl/inv*1000)/10):'0%','PnL %'],
+  [U(sm(cl)),'locked in (closed)'],[U(sm(op)),'floating (open)'],[tr.length,'paper trades'],[(tr.length?Math.round(win/tr.length*100):0)+'%','in profit'],[op.length,'open'],[tr.filter(p=>p.status==='exited').length,'sold with clusters'],[tr.filter(p=>p.status==='rugged').length,'rugged']].map(([v,l])=>`<div><b>${E(v)}</b><span>${E(l)}</span></div>`).join('');
+ const PX=v=>v==null?'–':v===0?'0':'$'+(v<0.01?Number(v).toPrecision(3):Number(v).toFixed(4));
+ $(tid).innerHTML=tr.length?tr.map(p=>`<tr><td>${coin(p.symbol,p.pool)}${p.status==='rugged'?'<span class="tag h">rugged</span>':p.status==='exited'?'<span class="tag">sold</span>':'<span class="tag">open</span>'}${p.follow?'<span class="tag h">following '+E(p.follow)+'</span>':''}<br><small>${E(p.exit_reason||p.why||'')}</small></td>
+  <td class="${C(p.pnl_pct)}">${P(p.pnl_pct)}<br><small>${U(p.usd)} → ${U((p.usd||0)+(p.pnl_usd||0))}</small></td><td>${PX(p.entry)}<br><small>${E(T(p.at))}</small></td><td>${PX(p.now)}<br><small>${p.status==='open'?(p.px_at?'priced '+E(T(p.px_at)):'waiting for price'):'closed '+E(T(p.closed))}</small></td><td>${p.cluster_holders?p.cluster_sellers+' / '+p.cluster_holders:'–'}</td><td>${U(p.entry_mcap)}</td><td>${U(p.mcap)}</td><td class="${C(p.peak_pct)}">${P(p.peak_pct)}</td><td>${U(p.liq)}</td><td>${AGE(p.created)}</td></tr>`).join(''):`<tr><td class="l" colspan="10"><small>${empty}</small></td></tr>`;}
+function renderPaper(pp,hb){const all=Object.values(pp.trades||{});const d=pp;
+ 
+ paperBlock(all.filter(p=>p.section!=='newcomer'),'pk','pt','No trades yet.');
+ paperBlock(all.filter(p=>p.section==='newcomer'),'nk','nt','No newcomer trades yet.');
+ const age=hb&&hb.at?(Date.now()-new Date(hb.at))/1e3:1e9;
+ $('lst').textContent=age<60?`Live watcher on: ${hb.wallets} cluster wallets, full sweep every ${hb.last_full_sweep_s?Math.round(hb.last_full_sweep_s/60*10)/10+' min':'few min'}${hb.avg_signal_lag_s!=null?', entries '+hb.avg_signal_lag_s+' s after the signal':''}.`:'Live watcher off right now (it restarts by itself within a minute).';}
+const SIG={multi_cluster:'2+ clusters',follow_cluster:'Follow cluster',cluster_2w:'2+ wallets, one cluster',cluster_1w:'1 cluster wallet',weak_cluster:'Too broad / Ignore cluster',live_wallet:'Top wallet, no cluster',hot_wallet:'Hot wallet, no cluster'};
+function renderExplore(x){const op=Object.values(x.open||{}),tt=x.totals||{},ms=x.missed||{},sm=a=>a.reduce((s,v)=>s+(+v||0),0),V=Object.values(tt);
+ const n=sm(V.map(t=>t.closed)),w=sm(V.map(t=>t.wins));
+ $('xk').innerHTML=[[n+op.length,'paper trades'],[op.length,'open'],[n,'closed'],[n?Math.round(w/n*100)+'%':'-','win rate (closed)'],[U(sm(V.map(t=>t.pnl))),'closed PnL'],[U(sm(op.map(p=>p.pnl_usd))),'open PnL']].map(([v,l])=>`<div><b>${E(v)}</b><span>${E(l)}</span></div>`).join('');
+ $('xs').innerHTML=Object.keys(SIG).map(k=>{const t=tt[k]||{closed:0,wins:0,rugged:0,pnl:0},o=op.filter(p=>p.signal===k),opl=sm(o.map(p=>p.pnl_usd));
+  return `<tr><td>${SIG[k]}</td><td>${t.closed}</td><td>${t.closed?Math.round(t.wins/t.closed*100)+'%':'-'}</td><td class="${C(t.pnl)}">${U(t.pnl)}</td><td>${t.closed?U(t.pnl/t.closed):'-'}</td><td>${t.rugged}</td><td>${o.length}</td><td class="${C(opl)}">${U(opl)}</td><td>${ms[k]||0}</td></tr>`}).join('');
+ const L=op.concat(x.closed||[]).sort((a,b)=>a.at<b.at?1:-1).slice(0,100);
+ $('xt').innerHTML=L.length?L.map(p=>`<tr><td>${coin(p.symbol,p.pool)}<span class="tag${p.status==='rugged'?' h':''}">${E(p.status)}</span><br><small>${E(p.exit_reason||p.cluster||'')}</small></td><td>${E(SIG[p.signal]||p.signal)}</td><td class="${C(p.pnl_pct)}">${P(p.pnl_pct)}</td><td>${U(p.entry_mcap)}</td><td>${U(p.mcap)}</td><td>${U(p.liq)}</td><td>${p.age_h==null?'?':p.age_h+'h'}</td><td>${E(T(p.at))}</td></tr>`).join(''):'<tr><td class="l" colspan="8"><small>No trades yet.</small></td></tr>';}
+const CHK={age:'too new',liquidity:'too little liquidity',cap_to_liquidity:'market cap too high for its liquidity',name_reused:'name used in the last days',crowd:'too many watched wallets at once'};
+function renderAssess(x){const op=Object.values(x.open||{}),t=x.totals||{},sm=a=>a.reduce((s,v)=>s+(+v||0),0);
+ $('ak').innerHTML=[[x.assessed||0,'coins assessed'],[op.length+(t.closed||0),'entered'],[op.length,'open'],[t.closed?Math.round(t.wins/t.closed*100)+'%':'-','win rate (closed)'],[U(t.pnl||0),'closed PnL'],[U(sm(op.map(p=>p.pnl_usd))),'open PnL']].map(([v,l])=>`<div><b>${E(v)}</b><span>${E(l)}</span></div>`).join('');
+ $('ay').textContent='Turned down at first look: '+(Object.entries(x.why||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${CHK[k]||k} ${v}`).join(', ')||'none yet')+'. A coin can fail several checks.';
+ const L=op.concat(x.closed||[]).sort((a,b)=>a.at<b.at?1:-1).slice(0,100);
+ $('at').innerHTML=L.length?L.map(p=>`<tr><td>${coin(p.symbol,p.pool)}<span class="tag${p.status==='rugged'?' h':''}">${E(p.status)}</span><br><small>${E(p.exit_reason||'')}</small></td><td class="${C(p.pnl_pct)}">${P(p.pnl_pct)}</td><td>${U(p.entry_mcap)}</td><td>${U(p.mcap)}</td><td>${U(p.liq)}</td><td>${p.age_h==null?'?':p.age_h+'h'}</td><td>${E(T(p.at))}</td></tr>`).join(''):'<tr><td class="l" colspan="7"><small>No trades yet.</small></td></tr>';}
+function renderProven(x){const op=Object.values(x.open||{}),t=(x.totals||{}).proven||{},sm=a=>a.reduce((s,v)=>s+(+v||0),0),W=x.wallets||{};
+ $('vk').innerHTML=[[Object.keys(W).length,'proven wallets'],[op.length+(t.closed||0),'entered'],[op.length,'open'],[t.closed?Math.round(t.wins/t.closed*100)+'%':'-','win rate (closed)'],[U(t.pnl||0),'closed PnL'],[U(sm(op.map(p=>p.pnl_usd))),'open PnL']].map(([v,l])=>`<div><b>${E(v)}</b><span>${E(l)}</span></div>`).join('');
+ $('py').textContent='Wallet list updated '+(x.list_updated?T(x.list_updated):'-')+'.';
+ const sw=w=>`<a href="https://solscan.io/account/${E(w)}" target="_blank" rel="noopener">${E(w.slice(0,6))}…</a>`;
+ const L=op.concat(x.closed||[]).sort((a,b)=>a.at<b.at?1:-1).slice(0,100);
+ $('vt').innerHTML=L.length?L.map(p=>`<tr><td>${coin(p.symbol,p.pool)}<span class="tag${p.status==='rugged'?' h':''}">${E(p.status)}</span><br><small>${E(p.exit_reason||'')}</small></td><td class="${C(p.pnl_pct)}">${P(p.pnl_pct)}</td><td>${sw((p.wallets||[''])[0])}</td><td>${U(p.entry_mcap)}</td><td>${U(p.mcap)}</td><td>${p.age_h==null?'?':p.age_h+'h'}</td><td>${E(T(p.at))}</td></tr>`).join(''):'<tr><td class="l" colspan="7"><small>No trades yet.</small></td></tr>';
+ $('pw').innerHTML=Object.entries(W).sort((a,b)=>b[1].avg_pct-a[1].avg_pct).map(([w,r])=>`<tr><td>${sw(w)}</td><td>${r.coins}</td><td>${r.wins30}</td><td>${r.rugs}</td><td class="${C(r.avg_pct)}">${P(r.avg_pct)}</td><td>${r.best_pct==null?'<small>after next restart</small>':`${E(r.best_coin)} <span class="${C(r.best_pct)}">${P(r.best_pct)}</span> <small>${E(r.best_day)}</small>`}</td></tr>`).join('')||'<tr><td class="l" colspan="6"><small>None yet.</small></td></tr>';}
+function renderStatus(x){if(x.error){$('sy').textContent='Status not available: '+x.error;return}
+ const g=x.signals||{},a=x.listener_at?(Date.now()-new Date(x.listener_at))/1e3:1e9;
+ $('sy').textContent=(a<60?'Live watcher on. ':'Live watcher off right now. ')+`Signals: ${g.buys_per_min??'-'} buys and ${g.sells_per_min??'-'} sells a minute.`;
+ $('st').innerHTML=(x.rows||[]).map(r=>`<tr><td class="l"><b>${E(r[0])}</b><br><small>${E(r[1])}</small></td><td>${E(r[2])}</td><td>${E(r[3])}</td><td><small>${E(r[4])}</small></td></tr>`).join('');}
+function status(){if(!D)return;const age=(Date.now()-new Date(D.updated))/6e4;
+ $('s').textContent=(age<15?'Live · last scan ':'Tracker paused · last scan ')+Math.round(age)+' min ago · scans every 10 min';}
+// refresh only while the page is on screen: hidden tabs and locked phones fetch nothing
+const waiting=new Set();function later(f,ms){setTimeout(()=>{if(document.hidden)waiting.add(f);else f()},ms)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){const w=[...waiting];waiting.clear();w.forEach(f=>f());status()}});
+setInterval(status,30000);
+(()=>{let rev='',prev='';
+ async function rd(){try{const r=await fetch('data/dash.json',{cache:'no-store'});const t=r.headers.get('last-modified')||'';if(r.ok&&t!==rev){rev=t;render(await r.json())}}catch(e){$('s').textContent='Phone not reachable. Same Wi-Fi?'}later(rd,20000)}
+ rd();
+ async function rp(){try{const a=await fetch('data/paper.json',{cache:'no-store'});let hb=null;try{hb=await (await fetch('data/listener.json',{cache:'no-store'})).json()}catch(e){}
+   if(a.ok){const pp=await a.json();const k=(pp.updated||'')+(hb?hb.at:'');if(k!==prev){prev=k;renderPaper(pp,hb)}}}catch(e){}later(rp,5000)}
+ rp();let xp='';
+ async function rx(){try{const a=await fetch('data/explore.json',{cache:'no-store'});if(a.ok){const x=await a.json();if(x.updated!==xp){xp=x.updated;renderExplore(x)}}}catch(e){}later(rx,30000)}
+ rx();let ap='';
+ async function ra(){try{const a=await fetch('data/assess.json',{cache:'no-store'});if(a.ok){const x=await a.json();if(x.updated!==ap){ap=x.updated;renderAssess(x)}}}catch(e){}later(ra,30000)}
+ let pv='';
+ async function rv(){try{const a=await fetch('data/proven.json',{cache:'no-store'});if(a.ok){const x=await a.json();if(x.updated!==pv){pv=x.updated;renderProven(x)}}}catch(e){}later(rv,30000)}
+ rv();
+ async function rs(){try{const a=await fetch('data/status.json',{cache:'no-store'});if(a.ok)renderStatus(await a.json())}catch(e){}later(rs,30000)}
+ rs()})();
+}
+</script></body></html>
